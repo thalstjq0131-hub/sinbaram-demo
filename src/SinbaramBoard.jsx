@@ -914,7 +914,7 @@ const pickNextColor = (managers) => {
 // ── 배포 시 교체 ──
 // 큐레이션 제안서 PDF를 웹서버/클라우드 스토리지에 올린 뒤, 그 URL을 여기에 넣으세요.
 // 비어 있으면 다운로드 버튼이 "준비 중" 안내를 표시합니다.
-const PROPOSAL_PDF_URL = ''; // 예: 'https://your-domain.com/files/신바람_큐레이션_제안서.pdf'
+const PROPOSAL_PDF_URL = '/curation.pdf'; // 예: 'https://your-domain.com/files/신바람_큐레이션_제안서.pdf'
 const PROPOSAL_FILE_NAME = '신바람_신규개원처_큐레이션_제안서.pdf';
 
 const koFont = {
