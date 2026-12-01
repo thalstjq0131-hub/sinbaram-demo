@@ -47,6 +47,9 @@ import {
   BookOpen,
   RefreshCw,
   PieChart,
+  HelpCircle,
+  Camera,
+  Wand2,
 } from 'lucide-react';
 
 // ════════════════════════════════════════════════════════════════
@@ -1690,6 +1693,13 @@ export default function SinbaramBoard() {
   const [deptHover, setDeptHover] = useState(null); // 도넛 호버 중인 조각 {dept,count,frac,color,x,y}
   const [managers, setManagers] = useState(DEFAULT_MANAGERS);
   const [hydrated, setHydrated] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(() => {
+    try { return !localStorage.getItem('sinbaram-demo:helpSeen'); } catch (_) { return false; }
+  });
+  const closeHelp = () => {
+    setHelpOpen(false);
+    try { localStorage.setItem('sinbaram-demo:helpSeen', '1'); } catch (_) {}
+  };
   const [adding, setAdding] = useState(false);
   const [addMode, setAddMode] = useState('photo'); // 'photo' | 'manual'
   const [search, setSearch] = useState('');
@@ -1974,6 +1984,29 @@ export default function SinbaramBoard() {
       console.error(err);
       setUploads((prev) => prev.map((u) => (u.id === uploadId ? { ...u, status: 'error', error: friendlyErrorMessage(err) } : u)));
     }
+  };
+
+  // 도움말: 예시 메일 이미지로 OCR 바로 체험
+  const trySampleOcr = async () => {
+    try {
+      const res = await fetch('/ocr-sample.png');
+      const blob = await res.blob();
+      const file = new File([blob], '예시_신규처_알림메일.png', { type: 'image/png' });
+      closeHelp();
+      setAddMode('photo');
+      setAdding(true);
+      setGeneralError(null);
+      handleFiles([file]);
+      setTimeout(() => document.getElementById('add-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    } catch (e) {
+      setGeneralError('예시 이미지를 불러오지 못했습니다.');
+    }
+  };
+  const resetDemo = () => {
+    try {
+      ['sinbaram-demo:entries', 'sinbaram-demo:managers', 'sinbaram-demo:activity'].forEach((k) => localStorage.removeItem(k));
+    } catch (_) {}
+    window.location.reload();
   };
 
   const handleFiles = (fileList) => {
@@ -2377,7 +2410,14 @@ export default function SinbaramBoard() {
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-stone-900 tracking-tight mb-2" style={{ letterSpacing: '-0.03em' }}>신바람 현황</h1>
             <p className="text-stone-600 text-sm sm:text-base leading-relaxed">메일 스크린샷 또는 직접 입력으로 신규처를 정리하고 게시판으로 관리합니다.</p>
           </div>
-          <div className="flex-shrink-0 flex items-center gap-2">
+          <div className="flex-shrink-0 flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => setHelpOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white shadow-sm transition-all font-semibold text-sm"
+            >
+              <HelpCircle className="w-4 h-4" strokeWidth={2.5} />
+              사용방법
+            </button>
             <button
               onClick={() => { setDeptStatsAssignee(null); setDeptStatsOpen(true); }}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-stone-200 hover:border-stone-400 active:bg-stone-50 shadow-sm transition-all font-semibold text-sm text-stone-800"
@@ -2715,7 +2755,7 @@ export default function SinbaramBoard() {
 
         {/* Add Panel */}
         {adding && (
-          <div className="mb-6 bg-white rounded-2xl shadow-md border border-stone-200 overflow-hidden">
+          <div id="add-panel" className="mb-6 scroll-mt-4 bg-white rounded-2xl shadow-md border border-stone-200 overflow-hidden">
             <div className="px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-stone-50">
               <div className="flex items-center gap-2">
                 <Plus className="w-4 h-4 text-stone-700" strokeWidth={2.5} />
@@ -3504,6 +3544,79 @@ export default function SinbaramBoard() {
         )}
 
         {/* 진료과 분포 모달 */}
+        {helpOpen && (
+          <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={closeHelp}>
+            <div className="bg-white w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-stone-100 px-5 sm:px-6 py-4 flex items-center justify-between z-10">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center"><HelpCircle className="w-5 h-5 text-white" strokeWidth={2.5} /></div>
+                  <div>
+                    <p className="font-bold text-stone-900 text-lg leading-tight">신바람 현황 사용방법</p>
+                    <p className="text-xs text-stone-500">신규 개원처를 찾고 → 배정하고 → 유효처로 만들기까지</p>
+                  </div>
+                </div>
+                <button onClick={closeHelp} className="p-2 rounded-lg hover:bg-stone-100"><X className="w-5 h-5 text-stone-500" /></button>
+              </div>
+
+              <div className="px-5 sm:px-6 py-5 space-y-5 text-sm text-stone-700 leading-relaxed">
+                {/* 1. OCR */}
+                <section className="rounded-2xl border-2 border-amber-300 bg-amber-50/60 p-4 sm:p-5">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center">1</span>
+                    <p className="font-bold text-stone-900 text-base">사진 한 장으로 신규처 등록 (AI OCR)</p>
+                  </div>
+                  <p className="mb-3">신규처 알림 메일을 <b>캡처</b>해서 올리면 AI가 <b>인허가일자 · 병원명 · 주소 · 메일 수신일</b>을 자동으로 읽어 등록합니다.</p>
+                  <div className="rounded-xl overflow-hidden border border-stone-200 bg-white mb-3">
+                    <img src="/ocr-sample.png" alt="OCR 예시 - 신규처 알림 메일 캡처" className="w-full block" />
+                    <p className="text-[11px] text-stone-500 px-3 py-1.5 border-t border-stone-100">▲ 이런 메일 캡처를 올리면 됩니다 (가상 예시)</p>
+                  </div>
+                  <ol className="list-decimal pl-5 space-y-1 mb-4">
+                    <li>메일 화면을 캡처 (병원명·인허가일·주소가 보이게)</li>
+                    <li>상단 <b>[+ 신규처 추가]</b> → <b>사진으로 추가</b> 탭 → 이미지 선택 또는 끌어다 놓기 (여러 장 한 번에 가능)</li>
+                    <li>추출 결과 확인 → 틀린 곳은 바로 수정 → <b>[N건 일괄 등록하기]</b></li>
+                    <li>이미 등록된 병원(병원명+주소 일치)은 <b>중복</b>으로 자동 표시됩니다</li>
+                  </ol>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <button onClick={trySampleOcr} className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-50 font-semibold shadow-md">
+                      <Wand2 className="w-4 h-4" strokeWidth={2.5} />이 예시로 OCR 바로 체험하기
+                    </button>
+                    <a href="/ocr-sample.png" download="예시_신규처_알림메일.png" className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white border border-stone-300 hover:border-stone-500 font-semibold text-stone-800">
+                      <Download className="w-4 h-4" />예시 이미지 받기
+                    </a>
+                  </div>
+                  <p className="text-[11px] text-stone-500 mt-2">사진이 없으면 <b>직접 입력</b> 탭에서 병원명·주소·날짜를 손으로 입력해도 됩니다.</p>
+                </section>
+
+                {[
+                  { n: 2, Icon: Users, t: '담당자 · 진료과 지정', d: <>카드 하단에서 <b>담당자</b>를 지정하고 <b>진료과</b>를 고르면, 진료과별 <b>추천 제품 5개</b>(약가·30초 RP·반론 대응)가 바로 나옵니다. 담당자는 우측 상단 설정에서 추가/삭제할 수 있어요.</> },
+                  { n: 3, Icon: ListChecks, t: '진행 관리 → 완료처 → 유효처', d: <><b>코드 O/X</b>, <b>처방 O/X</b>, 진행 체크리스트(큐레이션·제품 제안·PM동도·풀동도), 현황 메모로 진행 상황을 기록합니다. 코드·처방이 모두 O가 되면 <b>완료처</b>로 지정할 수 있고, 실제 매출이 나오면 <b>유효처</b>로 전환합니다.</> },
+                  { n: 4, Icon: LayoutDashboard, t: '현황판 · 필터 · 검색', d: <>현황판의 O/X 숫자를 누르면 해당 신규처만 걸러 보여줍니다. <b>담당자별 탭</b>, 진행 단계 필터, 병원명·주소·진료과 <b>검색</b>, <b>카드/리스트</b> 보기 전환을 지원합니다.</> },
+                  { n: 5, Icon: PieChart, t: '진료과 분포 · 일주일 내 변화', d: <>상단 <b>[진료과 분포]</b>는 도넛 차트로 진료과 비중을, <b>[일주일 내 변화]</b>는 최근 7일간 누가 무엇을 바꿨는지 활동 기록을 보여줍니다.</> },
+                ].map(({ n, Icon, t, d }) => (
+                  <section key={n} className="flex gap-3">
+                    <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-stone-100 flex items-center justify-center"><Icon className="w-5 h-5 text-stone-700" /></div>
+                    <div>
+                      <p className="font-bold text-stone-900 mb-0.5"><span className="text-amber-600 mr-1">{n}.</span>{t}</p>
+                      <p>{d}</p>
+                    </div>
+                  </section>
+                ))}
+
+                <div className="rounded-xl bg-stone-50 border border-stone-200 p-3.5 text-xs text-stone-600">
+                  <p className="mb-2">ℹ️ <b>데모 안내</b> — 화면의 담당자·병원은 모두 <b>가상 예시</b>이며, 입력한 데이터는 이 브라우저에만 저장됩니다. (실제 운영 버전은 팀원 전체가 실시간으로 같은 현황판을 공유합니다.)</p>
+                  <button onClick={resetDemo} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-stone-300 hover:border-stone-500 font-semibold text-stone-700">
+                    <RotateCcw className="w-3.5 h-3.5" />예시 데이터로 초기화
+                  </button>
+                </div>
+              </div>
+
+              <div className="sticky bottom-0 bg-white border-t border-stone-100 px-5 sm:px-6 py-3">
+                <button onClick={closeHelp} className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold">시작하기</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {deptStatsOpen && (() => {
           // 분포 대상: 전체 또는 특정 담당자
           const pool = deptStatsAssignee
